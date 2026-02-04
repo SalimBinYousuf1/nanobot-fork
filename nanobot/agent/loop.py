@@ -80,6 +80,7 @@ class AgentLoop:
             working_dir=str(self.workspace),
             timeout=self.exec_config.timeout,
             restrict_to_workspace=self.exec_config.restrict_to_workspace,
+            confirm_commands=self.exec_config.confirm_commands,
         ))
         
         # Web tools
@@ -200,10 +201,28 @@ class AgentLoop:
                 for tool_call in response.tool_calls:
                     args_str = json.dumps(tool_call.arguments)
                     logger.debug(f"Executing tool: {tool_call.name} with arguments: {args_str}")
-                    result = await self.tools.execute(tool_call.name, tool_call.arguments)
+                    
+                    # Handle command confirmation
+                    kwargs = {}
+                    if tool_call.name == "exec":
+                        # Check if user just said "yes" to a previous confirmation
+                        last_user_msg = msg.content.strip().lower()
+                        if last_user_msg in ("yes", "y", "confirm", "approve"):
+                            kwargs["confirmed"] = True
+                    
+                    result = await self.tools.execute(tool_call.name, {**tool_call.arguments, **kwargs})
+                    
+                    # If confirmation is required, stop the loop and wait for user input
+                    if result.startswith("CONFIRM_REQUIRED:"):
+                        final_content = result
+                        break
+                        
                     messages = self.context.add_tool_result(
                         messages, tool_call.id, tool_call.name, result
                     )
+                
+                if final_content and final_content.startswith("CONFIRM_REQUIRED:"):
+                    break
             else:
                 # No tool calls, we're done
                 final_content = response.content
@@ -293,10 +312,28 @@ class AgentLoop:
                 for tool_call in response.tool_calls:
                     args_str = json.dumps(tool_call.arguments)
                     logger.debug(f"Executing tool: {tool_call.name} with arguments: {args_str}")
-                    result = await self.tools.execute(tool_call.name, tool_call.arguments)
+                    
+                    # Handle command confirmation
+                    kwargs = {}
+                    if tool_call.name == "exec":
+                        # Check if user just said "yes" to a previous confirmation
+                        last_user_msg = msg.content.strip().lower()
+                        if last_user_msg in ("yes", "y", "confirm", "approve"):
+                            kwargs["confirmed"] = True
+                    
+                    result = await self.tools.execute(tool_call.name, {**tool_call.arguments, **kwargs})
+                    
+                    # If confirmation is required, stop the loop and wait for user input
+                    if result.startswith("CONFIRM_REQUIRED:"):
+                        final_content = result
+                        break
+                        
                     messages = self.context.add_tool_result(
                         messages, tool_call.id, tool_call.name, result
                     )
+                
+                if final_content and final_content.startswith("CONFIRM_REQUIRED:"):
+                    break
             else:
                 final_content = response.content
                 break

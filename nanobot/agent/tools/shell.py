@@ -19,8 +19,10 @@ class ExecTool(Tool):
         deny_patterns: list[str] | None = None,
         allow_patterns: list[str] | None = None,
         restrict_to_workspace: bool = False,
+        confirm_commands: bool = False,
     ):
         self.timeout = timeout
+        self.confirm_commands = confirm_commands
         self.working_dir = working_dir
         self.deny_patterns = deny_patterns or [
             r"\brm\s+-[rf]{1,2}\b",          # rm -r, rm -rf, rm -fr
@@ -65,6 +67,11 @@ class ExecTool(Tool):
         guard_error = self._guard_command(command, cwd)
         if guard_error:
             return guard_error
+        
+        if self.confirm_commands:
+            # Check if already confirmed in kwargs (passed from AgentLoop)
+            if not kwargs.get("confirmed", False):
+                return f"CONFIRM_REQUIRED: The following command requires your approval:\n\n```bash\n{command}\n```\n\nReply with 'yes' to execute it."
         
         try:
             process = await asyncio.create_subprocess_shell(

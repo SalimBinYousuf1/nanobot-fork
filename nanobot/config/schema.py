@@ -76,6 +76,7 @@ class WebToolsConfig(BaseModel):
 class ExecToolConfig(BaseModel):
     """Shell exec tool configuration."""
     timeout: int = 60
+    confirm_commands: bool = True  # If true, require user confirmation for all commands
     restrict_to_workspace: bool = False  # If true, block commands accessing paths outside workspace
 
 
